@@ -38,38 +38,44 @@ and owns the code end to end, up to the commit.
 - MOP only looks. The one thing it changes is a process the user stops.
 - It sees TCP ports in the listening state that belong to the user's own
   processes. No permission prompt, no admin password, ever.
-- A port is a **dev server** when it's below 49152 (above that, macOS hands ports
-  out to apps for their own use) and its process works in a project folder:
-  inside the user's home folder, but not the home folder itself. Every other port
-  is an **other port**.
+- A **server** is a command and every port it listens on: IPv4 and IPv6, a
+  debugger port, worker processes sharing its socket. One server is one row,
+  showing its first port and how many more ("+1"); a click opens the first.
+- A server is a **dev server** when it works in a project folder (inside the
+  user's home folder, but not the home folder itself) and listens below 49152
+  (above that, macOS hands ports out to apps for their own use). Every other
+  server is an **other port**.
 - A dev server is named by its project: the nearest folder, from its working
   folder up, that holds a `.git` (a repository or a worktree), or else the working
   folder itself. Two servers in one project are two rows with the same name; the
-  port tells them apart.
-- One row per process and port. A server listening on both IPv4 and IPv6 is one
-  row.
+  process and port tell them apart.
 - A row shows the project, the process and how long it's been running in its
-  largest unit ("node · 2 hours"), and the port. An other port shows the process,
-  and how long, or "macOS" for macOS's own.
-- Rows are in the order the servers started, oldest first, so a new one joins at
-  the bottom and nothing jumps.
+  largest unit ("node · 2 hours", or "just now" under a minute), and the port.
+  An other port shows the process, and how long, or "macOS" for macOS's own.
+- Rows sort by project, then port, so a server that restarts keeps its place and
+  a new one lands where you'd look for it.
 - MOP looks every 2 seconds, so the panel and the menu bar count are never more
   than that behind.
+- Up to 8 servers fit. Past that the list scrolls, with half a row showing, and
+  "Show all ports" stays at the bottom. Long names end in an ellipsis; the port
+  never does.
 - Clicking a row opens `http://localhost:<port>` in the default browser and
-  closes the panel. Hovering shows Copy URL and Stop. Right-click has Open in
-  Browser, Copy URL, Show in Finder (the project folder) and Stop. Other ports
-  have the same, minus Show in Finder.
-- Stop asks the process to quit (`SIGTERM`) at once, with no confirmation. The
-  row says "Stopping…" and goes when the port closes. Still listening after
-  3 seconds, it says "Didn’t stop" and offers Force Stop (`SIGKILL`).
-- Stop goes to the listening process only, never its parent or its group, so the
-  terminal or agent that started it is left alone.
-- No Stop for macOS's own processes (anything under `/System` or `/usr`): they
-  belong to macOS, and it starts them straight back.
+  closes the panel. Right-click has Open in Browser, Copy URL, Show in Finder
+  (the project folder) and Stop.
+- On hover, Copy URL and Stop take the port's place, so nothing on the row moves,
+  and Copy URL turns into a check for a moment. They wait for the pointer to
+  move, so a row sliding up under a resting pointer never puts Stop under it.
+- Stop ends the whole command, as Ctrl-C would in its terminal, so a watcher
+  like nodemon can't bring it back. It never touches the terminal or agent that
+  ran the command. There's no confirmation: the row says "Stopping…" at once and
+  goes when its ports close. Still listening after 3 seconds, it says "Didn’t
+  stop" and offers Force Stop (`SIGKILL`).
+- Other ports open and copy, but never stop: what holds them (Postgres, Docker,
+  macOS) would start them straight back, or break.
 - The menu bar shows the mop, with the number of dev servers beside it; with
   none, the mop alone. Other ports never count.
 - "Show all ports" adds the other ports below the dev servers, quieter, and says
-  how many there are ("3 more"). It's remembered.
+  how many there are ("2 more"). It's remembered.
 - The ••• menu holds Open at Login, Check for Updates…, About MOP and Quit MOP.
   There's no Settings window and no onboarding: the panel is the whole app.
 - Nothing leaves the Mac. The only network use is Sparkle's update check.
@@ -109,13 +115,13 @@ MOPTests/
 
 ## Naming
 
-One name per concept, in code and in copy: **dev server** (a port with a
-project), **other ports**, **project** (what a dev server is named by),
+One name per concept, in code and in copy: **server** (a command and its
+ports), **dev server** (one with a project), **other ports**, **project** (what a dev server is named by),
 **the panel**, **the menu bar count**, **Stop** and **Force Stop**.
 
 Copy is plain and short: what happens, in everyday words, the same wording
 wherever the same thing appears. No em dashes, no cute lines, no "Are you
-sure". Say "Nothing running.", not "Oops! Something went wrong."
+sure". Say "Nothing running", not "Oops! Something went wrong."
 
 ## Code style
 
@@ -127,8 +133,8 @@ sure". Say "Nothing running.", not "Oops! Something went wrong."
 ## Testing
 
 - Swift Testing. A test states a rule of the app a user would notice breaking:
-  which ports are dev servers, how a project is named, one row per port, the
-  order, Stop then Force Stop.
+  which servers are dev servers, how a project is named, one row per server,
+  the order, Stop then Force Stop.
 - The rules are tested on made-up values and temp folders, with an injected
   clock. One test proves the scan against a real listener it starts and stops
   itself; no test touches any other process.
@@ -191,6 +197,9 @@ Verified on this machine while building Pluck, the app this repo replaces.
   a `Binding` setter (`set: model.method`). Write the closure
   (`set: { model.method($0) }`).
 - **Not yet verified:** that libproc gives the user's own processes' listening
-  ports, working folder and start time with no permission; that a
+  ports, working folder and start time with no permission; how to find a
+  command's processes for Stop (its process group or its parents) without
+  reaching the shell or agent that ran it, in Terminal, under an agent, with
+  nodemon and with `uvicorn --reload`; that a
   `MenuBarExtra` window supports hover and right-click menus on its rows; what a
   scan costs every 2 seconds.
