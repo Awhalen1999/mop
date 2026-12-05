@@ -1,0 +1,196 @@
+# CLAUDE.md
+
+MOP ("My Open Ports") is a free macOS menu bar app that lists the dev servers
+running on this Mac, by project, so you can open, copy or stop them. It does one
+thing: it mops up the servers your agents leave running.
+SwiftUI + AppKit, macOS 26+, distributed as a notarized DMG with Sparkle.
+
+Alex is the designer and PM, and authors every commit. Claude is the tech lead
+and owns the code end to end, up to the commit.
+
+## Principles
+
+1. **Simple beats clever.** The smallest readable solution that works. No
+   abstraction with one implementation, no config for a value that never changes,
+   no scaffolding for later.
+2. **Native first.** `MenuBarExtra`, system menus, `Toggle`, the standard About
+   panel, system fonts and colors. The rows are the only thing drawn by hand.
+3. **Linear behavior.** One owner per piece of state, no state that can
+   contradict another.
+4. **The system is the truth.** MOP keeps no list of its own: every row is what's
+   listening right now. No database, no history.
+5. **One thing perfectly.** A feature that dilutes the core gets cut, not
+   half-built.
+6. **Invisible interactions.** Nobody ever waits on an animation.
+
+## Designing an interaction
+
+- **Write the moment down first.** What is the user doing, what do they expect,
+  and what must never happen (a row jumping under the pointer, a click that does
+  nothing, Stop that silently fails)?
+- **Respond at once.** Input changes state immediately: Stop shows "Stopping…"
+  the moment it's clicked.
+- **Prove it before showing it.** With real servers (`npm run dev`,
+  `python3 -m http.server`), at real speed, including fast repeats.
+
+## Product rules
+
+- MOP only looks. The one thing it changes is a process the user stops.
+- It sees TCP ports in the listening state that belong to the user's own
+  processes. No permission prompt, no admin password, ever.
+- A port is a **dev server** when it's below 49152 (above that, macOS hands ports
+  out to apps for their own use) and its process works in a project folder:
+  inside the user's home folder, but not the home folder itself. Every other port
+  is an **other port**.
+- A dev server is named by its project: the nearest folder, from its working
+  folder up, that holds a `.git` (a repository or a worktree), or else the working
+  folder itself. Two servers in one project are two rows with the same name; the
+  port tells them apart.
+- One row per process and port. A server listening on both IPv4 and IPv6 is one
+  row.
+- A row shows the project, the process and how long it's been running in its
+  largest unit ("node · 2 hours"), and the port. An other port shows the process,
+  and how long, or "macOS" for macOS's own.
+- Rows are in the order the servers started, oldest first, so a new one joins at
+  the bottom and nothing jumps.
+- MOP looks every 2 seconds, so the panel and the menu bar count are never more
+  than that behind.
+- Clicking a row opens `http://localhost:<port>` in the default browser and
+  closes the panel. Hovering shows Copy URL and Stop. Right-click has Open in
+  Browser, Copy URL, Show in Finder (the project folder) and Stop. Other ports
+  have the same, minus Show in Finder.
+- Stop asks the process to quit (`SIGTERM`) at once, with no confirmation. The
+  row says "Stopping…" and goes when the port closes. Still listening after
+  3 seconds, it says "Didn’t stop" and offers Force Stop (`SIGKILL`).
+- Stop goes to the listening process only, never its parent or its group, so the
+  terminal or agent that started it is left alone.
+- No Stop for macOS's own processes (anything under `/System` or `/usr`): they
+  belong to macOS, and it starts them straight back.
+- The menu bar shows the mop, with the number of dev servers beside it; with
+  none, the mop alone. Other ports never count.
+- "Show all ports" adds the other ports below the dev servers, quieter, and says
+  how many there are ("3 more"). It's remembered.
+- The ••• menu holds Open at Login, Check for Updates…, About MOP and Quit MOP.
+  There's no Settings window and no onboarding: the panel is the whole app.
+- Nothing leaves the Mac. The only network use is Sparkle's update check.
+
+## Architecture
+
+```
+MOP/
+  App/       entry point, the menu bar item, the ••• menu, Sparkle
+  Ports/     the scan, the dev server rule, naming, Stop (no SwiftUI)
+  Panel/     the panel, its rows, Theme
+  AppIcon.icon
+MOPTests/
+```
+
+- The scan turns libproc into plain values (pid, port, process name, working
+  folder, start time). The dev server rule, naming and order are plain functions
+  on those values; that's where the tests live.
+- `Ports/` never imports SwiftUI. Views never call libproc, send signals, or touch
+  the pasteboard or `NSWorkspace`; they call the model.
+- One owner per piece of state: the ports model owns the list and what's
+  stopping. The system owns "Open at Login", read from `SMAppService` each time
+  and never stored.
+- `@Observable` models, main actor by default. The scan runs off the main actor.
+- Dependencies: Sparkle. Anything else is discussed first.
+
+## Design system
+
+- System fonts and semantic colors only: SF Pro for text, SF Mono for ports.
+  The user's accent color, never a brand one.
+- The brand colors (Sky, Handle, Cotton, Graphite) belong to the app icon and
+  the website, never the app's UI.
+- Every size and spacing in a view comes from `Panel/Theme.swift`. A raw number
+  in a view is a bug (0 is fine).
+- Rows come and go with a quick fade, and none under Reduce Motion. Hover and
+  presses change at once.
+
+## Naming
+
+One name per concept, in code and in copy: **dev server** (a port with a
+project), **other ports**, **project** (what a dev server is named by),
+**the panel**, **the menu bar count**, **Stop** and **Force Stop**.
+
+Copy is plain and short: what happens, in everyday words, the same wording
+wherever the same thing appears. No em dashes, no cute lines, no "Are you
+sure". Say "Nothing running.", not "Oops! Something went wrong."
+
+## Code style
+
+- Comments explain why, not what. Most code needs none.
+- Prefer a plain function to a type, and a type to a protocol.
+- Mark a deliberate shortcut with a `// ponytail:` comment naming its limit and
+  the upgrade path.
+
+## Testing
+
+- Swift Testing. A test states a rule of the app a user would notice breaking:
+  which ports are dev servers, how a project is named, one row per port, the
+  order, Stop then Force Stop.
+- The rules are tested on made-up values and temp folders, with an injected
+  clock. One test proves the scan against a real listener it starts and stops
+  itself; no test touches any other process.
+- No UI or snapshot tests.
+- Run: `xcodebuild test -project MOP.xcodeproj -scheme MOP -destination 'platform=macOS'`
+
+## Project
+
+- The Xcode project uses synced folders: a new file under `MOP/` or `MOPTests/`
+  is in the build automatically. Edit `project.pbxproj` only for build settings
+  and packages.
+- Swift 6 language mode, main actor by default. Not sandboxed (the sandbox can't
+  see other processes), hardened runtime, no Dock icon.
+- Unit tests run inside the app, so it starts no scanning and no Sparkle under
+  XCTest.
+
+## Workflow
+
+- Alex authors every commit. Claude never commits, tags, pushes or opens a PR:
+  it finishes the change, checks that it builds and the tests pass, and hands
+  over what changed with a suggested commit message (no co-author line).
+- Until the first release, commits go straight to `main`. After it, one branch
+  and one PR per change, and `main` stays release-ready.
+
+## Releasing
+
+- Alex runs `./release.sh X.Y.Z` on a clean, synced `main`. It sets the version,
+  bumps the build number, tags with the release notes and pushes. The tag runs
+  `release.yml`: the tests, a Developer ID archive, notarization of the app and
+  the DMG, Sparkle's signature, a GitHub Release, and the update feed.
+- The feed is `https://downloads.mop.awln.dev/appcast.xml`, on the `gh-pages`
+  branch, with `changelog.json` beside it for the website. The domain is a
+  Cloudflare CNAME to GitHub Pages, DNS only.
+- Release notes are the tag message, in MOP's voice: one plain line, then short
+  bullets. No em dashes. Claude drafts them; Alex approves them.
+- Signing material lives in the repo's Actions secrets, never in a file.
+  Sparkle's private key is also in the login keychain, under the `mop` account;
+  its public half is in `Info.plist`.
+- Only Release builds start Sparkle, so a development build never updates
+  itself.
+- A failed release is fixed with a new version number, never a moved tag.
+
+## Platform facts
+
+Verified on this machine while building Pluck, the app this repo replaces.
+
+- **Login items.** `SMAppService.mainApp.register()` registers the app where it
+  is, a debug build included, and macOS shows "Login Item Added". Don't read
+  login items with `sfltool` in tests: it can ask for an admin password.
+- **The app icon is an Icon Composer file.** `MOP/AppIcon.icon` is built straight
+  into `Assets.car` and `AppIcon.icns`; its name is the
+  `ASSETCATALOG_COMPILER_APPICON_NAME`. A build path macOS saw before it had an
+  icon keeps the cached one until `lsregister -f` on the app.
+- **The menu bar icon is a template image.** An SVG marked template in the asset
+  catalog, so macOS colors it for light and dark menu bars.
+- **The user's accent color wins.** A system-wide accent other than multicolor
+  overrides the app's AccentColor in native controls.
+- **CI's compiler is older.** GitHub's macOS runner has Xcode 26.6 (Swift 6.3),
+  which crashes generating the thunk for a main-actor method passed straight as
+  a `Binding` setter (`set: model.method`). Write the closure
+  (`set: { model.method($0) }`).
+- **Not yet verified:** that libproc gives the user's own processes' listening
+  ports, working folder and start time with no permission; that a
+  `MenuBarExtra` window supports hover and right-click menus on its rows; what a
+  scan costs every 2 seconds.
