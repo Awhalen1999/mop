@@ -43,9 +43,9 @@ and owns the code end to end, up to the commit.
   debugger port, worker processes sharing its socket. One server is one row,
   showing its first port and how many more ("+1"); a click opens the first.
 - A server is a **dev server** when it works in a project folder (inside the
-  user's home folder, but not the home folder itself) and listens below 49152
-  (above that, macOS hands ports out to apps for their own use). Every other
-  server is an **other port**.
+  user's home folder, but not the home folder itself) and listens on a port from
+  1024 to 49151 (below that are system ports; above, macOS hands ports out to
+  apps for their own use). Every other server is an **other port**.
 - A dev server is named by its project: the nearest folder, from its working
   folder up, that holds a `.git` (a repository or a worktree), or else the working
   folder itself. Two servers in one project are two rows with the same name; the
@@ -184,7 +184,8 @@ sure". Say "Nothing running", not "Oops! Something went wrong."
 
 ## Platform facts
 
-Verified on this machine while building Pluck, the app this repo replaces.
+Verified on this machine, the older ones while building Pluck, the app this
+repo replaces.
 
 - **Login items.** `SMAppService.mainApp.register()` registers the app where it
   is, a debug build included, and macOS shows "Login Item Added". Don't read
@@ -208,12 +209,27 @@ Verified on this machine while building Pluck, the app this repo replaces.
 - **The panel floats above About.** A `MenuBarExtra` window stays open over the
   About panel; dismiss it first (`dismiss` from the environment).
 - **Testing in the VM.** cua's instant click highlights a menu item but doesn't
-  choose it: press Return. Don't script System Events there; it asks for
-  Automation.
-- **Not yet verified:** that libproc gives the user's own processes' listening
-  ports, working folder and start time with no permission; how to find a
-  command's processes for Stop (its process group or its parents) without
-  reaching the shell or agent that ran it, in Terminal, under an agent, with
-  nodemon and with `uvicorn --reload`; that a
-  `MenuBarExtra` window supports hover and right-click menus on its rows; what a
-  scan costs every 2 seconds.
+  choose it: press Return. It also jumps the pointer without moving it, so hover
+  stays where it was; move the pointer to test hover. Don't script System Events
+  there; it asks for Automation.
+- **libproc needs no permission for the user's own processes.** `proc_pidinfo`
+  and `proc_pidfdinfo` give each one's listening TCP ports, working folder
+  (`PROC_PIDVNODEPATHINFO`), start time and process group. Other users'
+  processes just return nothing. A full scan takes about 4 ms here (1,400
+  processes) and under 1 ms in the VM. (Checked 2026-12-05.)
+- **What listens on a dev Mac.** `limactl` holds :53 with a project as its
+  working folder, hence the 1024 floor. Claude Code listens above 49151, working
+  in the project, hence the ceiling. Control Center holds :5000 and :7000 on
+  IPv4 and IPv6. Process names can be an app's: `python3` from the Command Line
+  Tools is "Python", Discord's is "Discord Helper (Renderer)".
+- **Process groups.** A command Claude Code runs in the background leads its own
+  process group, with no terminal; Claude Code is in another. An interactive
+  shell gives each job its own group too. A non-interactive one (`sh -c 'a &'`,
+  as cua's `space_bash` runs) has no job control, so its background commands
+  share the shell's group: signalling a group can reach whatever ran the server.
+- **Rows in a `MenuBarExtra` window get hover, clicks and right-click menus.**
+  `onHover`, `onTapGesture` and `.contextMenu` all work, and choosing from the
+  context menu leaves the panel open. (Checked in the `mop` Space.)
+- **Not yet verified:** which processes Stop should signal so it ends nodemon or
+  `uvicorn --reload` with their children, and never the shell or agent that ran
+  the command.
