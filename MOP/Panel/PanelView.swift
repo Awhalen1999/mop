@@ -73,6 +73,7 @@ struct PanelView: View {
     private func list(_ dev: [Server], _ others: [Server]) -> some View {
         let height = CGFloat(dev.count) * Theme.rowHeight
             + (others.isEmpty ? 0 : Theme.sectionHeight + CGFloat(others.count) * Theme.otherRowHeight)
+        let maxHeight = Theme.visibleRows * Theme.rowHeight
         return ScrollView {
             VStack(spacing: 0) {
                 ForEach(dev, content: row)
@@ -89,7 +90,9 @@ struct PanelView: View {
             }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(height, Theme.visibleRows * Theme.rowHeight))
+        // A row fading out still takes its space, which would flash the scroller on a list that fits.
+        .scrollIndicators(height > maxHeight ? .automatic : .never)
+        .frame(height: min(height, maxHeight))
     }
 
     private func row(_ server: Server) -> some View {

@@ -12,11 +12,12 @@ struct ServerRow: View {
     @State private var copied = false
 
     private var stop: Ports.Stop? { ports.stops[server.port] }
-    /// A dev server that isn't stopping. Other ports, and a server that's stopping, are quieter.
-    private var isLive: Bool {
-        if case .stopping = stop { return false }
-        return server.isDev
+    private var isStopping: Bool {
+        if case .stopping = stop { return true }
+        return false
     }
+    /// Other ports, and a server that's stopping, are quieter.
+    private var isLive: Bool { server.isDev && !isStopping }
 
     var body: some View {
         HStack(spacing: Theme.rowSpacing) {
@@ -45,7 +46,8 @@ struct ServerRow: View {
         .onContinuousHover { phase in
             if case .active = phase { onHover(true) } else { onHover(false) }
         }
-        .onTapGesture(perform: open)
+        // A stopping server is going away: a double-clicked Stop mustn't open it.
+        .onTapGesture { if !isStopping { open() } }
         .contextMenu { menu }
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)

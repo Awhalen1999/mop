@@ -69,7 +69,8 @@ and owns the code end to end, up to the commit.
 - Stop ends the whole command, as Ctrl-C would in its terminal, so a watcher
   like nodemon can't bring it back. It never touches the terminal or agent that
   ran the command, or a server running beside it. There's no confirmation: the row says "Stopping…" at once and
-  goes when its ports close. Still listening after 3 seconds, it says "Didn’t
+  goes when its ports close. A stopping row ignores clicks, so a double-clicked
+  Stop never opens the server it's stopping. Still listening after 3 seconds, it says "Didn’t
   stop" and offers Force Stop (`SIGKILL`).
 - Other ports open and copy, but never stop: what holds them (Postgres, Docker,
   macOS) would start them straight back, or break.
@@ -255,9 +256,19 @@ repo replaces.
   inside its handler for the first and deadlocked, and only `SIGKILL` ended it.
   `SIGINT` to every process is what a terminal sends, and supervisors expect it.
   Two things survive it: a command a non-interactive shell ran with `&` (it
-  ignores `SIGINT`), and a shell loop around `python3 -m http.server` (Python
+  ignores `SIGINT`), and a script's loop around `python3 -m http.server` (Python
   exits 0 on Ctrl-C, so the loop starts it again). Both end on the `SIGTERM` a
-  second later. (Checked on this Mac and in the `mop` Space, 2026-12-05.)
+  second later. A loop typed at an interactive prompt runs in the shell itself,
+  which Stop never touches: it starts the server again after every signal,
+  `SIGKILL` included, so the row says "Didn't stop", as Ctrl-C in that terminal
+  would fail too. (Checked on this Mac and in the `mop` Space, 2026-12-05.)
+- **Real servers, through the panel.** Vite under npm, Next.js under pnpm and
+  `uv run uvicorn --reload` from Terminal tabs and an agent-style session,
+  nodemon with `--inspect` as a background job: each is one row named by its
+  project ("next-server" for Next.js, ":3001 +1" with the debugger), and Stop
+  ends the whole command within a fraction of a second, and leaves alone the
+  shell that ran it and a server in the same process group. (Checked in the
+  `mop` Space, 2026-12-05.)
 - **A process's first argument names it as typed.** `KERN_PROCARGS2` reads it
   for the user's own processes: "claude" where the executable is named for its
   version. Xcode's `python3` still says "Python", hence lowercase names for dev
