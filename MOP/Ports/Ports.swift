@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// The servers listening now, and the ones being stopped. It looks every 2 seconds, and every
 /// quarter second while a Stop is under way, so a stopped row goes as soon as its ports close.
@@ -29,7 +29,7 @@ import Foundation
             while !Task.isCancelled {
                 let home = NSHomeDirectory()
                 refresh(await Task.detached { Server.servers(from: Scan.listeners(), home: home) }.value, at: .now)
-                try? await Task.sleep(for: stops.isEmpty ? .seconds(2) : .milliseconds(250))
+                try? await Task.sleep(for: stops.isEmpty ? .seconds(2) : .milliseconds(250), tolerance: .milliseconds(100))
             }
         }
     }
@@ -71,6 +71,20 @@ import Foundation
         send(signal, to: server)
         stops[server.port] = .stopping(since: now, signal: signal)
         if loop != nil { start() }
+    }
+
+    func open(_ server: Server) {
+        NSWorkspace.shared.open(server.url)
+    }
+
+    func copy(_ server: Server) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(server.url.absoluteString, forType: .string)
+    }
+
+    func showInFinder(_ server: Server) {
+        guard let project = server.project else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([project])
     }
 
     private func send(_ signal: Int32, to server: Server) {

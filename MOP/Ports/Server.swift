@@ -7,8 +7,10 @@ nonisolated struct Server: Identifiable, Equatable, Sendable {
     let pids: [pid_t]
     /// The project folder a dev server works in. An other port has none.
     let project: URL?
-    /// The process as the row names it, lowercase for a dev server: "node", "Docker", "macOS".
+    /// The process as the row names it, lowercase for a dev server: "node", "Docker".
     let process: String
+    /// An other port that's macOS's own, like Control Center's.
+    let isMacOS: Bool
     /// When its oldest process started.
     let start: Date
 
@@ -17,6 +19,16 @@ nonisolated struct Server: Identifiable, Equatable, Sendable {
     var isDev: Bool { project != nil }
     /// A dev server's project, or an other port's process.
     var name: String { project?.lastPathComponent ?? process }
+    var url: URL { URL(string: "http://localhost:\(port)")! }
+
+    /// How long it's been running, in its largest unit: "just now" under a minute, then
+    /// "14 minutes", "2 hours", "3 days".
+    func age(at now: Date) -> String {
+        let seconds = Int(now.timeIntervalSince(start))
+        guard seconds >= 60 else { return "just now" }
+        return Duration.seconds(seconds).formatted(.units(allowed: [.days, .hours, .minutes], width: .wide,
+                                                          maximumUnitCount: 1, fractionalPart: .hide(rounded: .down)))
+    }
 
     /// One server per command: processes sharing a port (a reloader and its worker) and ports
     /// sharing a process (a debugger port, IPv4 and IPv6) are one. Dev servers come first, by
@@ -34,7 +46,8 @@ nonisolated struct Server: Identifiable, Equatable, Sendable {
             let ports = Set(group.map(\.port)).sorted()
             let project = project(cwd: oldest.cwd, port: ports[0], home: home)
             return Server(ports: ports, pids: Set(group.map(\.pid)).sorted(), project: project,
-                          process: project == nil ? otherName(oldest) : oldest.name.lowercased(), start: oldest.start)
+                          process: project == nil ? otherName(oldest) : oldest.name.lowercased(),
+                          isMacOS: project == nil && isMacOS(oldest.path), start: oldest.start)
         }
         .sorted { a, b in
             if a.isDev != b.isDev { return a.isDev }
@@ -57,15 +70,17 @@ nonisolated struct Server: Identifiable, Equatable, Sendable {
         return URL(filePath: cwd)
     }
 
-    /// "macOS" for macOS's own, the app for anything inside one, or else the process.
+    /// The app for anything inside one ("Discord", not "Discord Helper (Renderer)"), or else the process.
     private static func otherName(_ listener: Listener) -> String {
-        let path = listener.path
-        let system = ["/System/", "/usr/", "/bin/", "/sbin/", "/Library/Apple/"]
-        if system.contains(where: path.hasPrefix), !path.hasPrefix("/usr/local/") { return "macOS" }
-        if let app = path.split(separator: "/").first(where: { $0.hasSuffix(".app") }) {
-            return String(app.dropLast(4))
+        guard let app = listener.path.split(separator: "/").first(where: { $0.hasSuffix(".app") }) else {
+            return listener.name
         }
-        return listener.name
+        return String(app.dropLast(4))
+    }
+
+    private static func isMacOS(_ path: String) -> Bool {
+        ["/System/", "/usr/", "/bin/", "/sbin/", "/Library/Apple/"].contains(where: path.hasPrefix)
+            && !path.hasPrefix("/usr/local/")
     }
 
     /// What Stop signals: the server's processes, what runs them, and everything those started.

@@ -6,7 +6,7 @@ import Testing
 struct StopTests {
     func server(_ pids: pid_t..., port: UInt16 = 3000, dev: Bool = true) -> Server {
         Server(ports: [port], pids: pids, project: dev ? URL(filePath: "/Users/me/app") : nil,
-               process: "node", start: .distantPast)
+               process: "node", isMacOS: false, start: .distantPast)
     }
 
     func proc(_ pid: pid_t, parent: pid_t, group: pid_t) -> Proc {

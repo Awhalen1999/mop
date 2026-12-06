@@ -74,7 +74,9 @@ and owns the code end to end, up to the commit.
 - Other ports open and copy, but never stop: what holds them (Postgres, Docker,
   macOS) would start them straight back, or break.
 - The menu bar shows the mop, with the number of dev servers beside it; with
-  none, the mop alone. Other ports never count.
+  none, the mop alone. Other ports never count. While the panel is open the
+  count holds still, and catches up when it closes.
+- Escape closes the panel, like a menu.
 - "Show all ports" adds the other ports below the dev servers, quieter, and says
   how many there are ("2 more"). It's remembered.
 - The ••• menu holds Open at Login, Check for Updates…, About MOP and Quit MOP.
@@ -213,8 +215,17 @@ repo replaces.
   About panel; dismiss it first (`dismiss` from the environment).
 - **Testing in the VM.** cua's instant click highlights a menu item but doesn't
   choose it: press Return. It also jumps the pointer without moving it, so hover
-  stays where it was; move the pointer to test hover. Don't script System Events
-  there; it asks for Automation.
+  stays where it was; move the pointer to test hover. Don't script any app there
+  with `osascript`: System Events and Safari both ask for Automation. A state
+  that lasts under a second shows up in a `screencapture -x -R` loop run in the
+  VM, not in cua's screenshots.
+- **A `MenuBarExtra` window moves when its label changes width.** With the panel
+  open, the count going from 1 to none, or 10 to 9, slid the panel 12 to 15 pt
+  sideways. Hence the held count. Image and Text side by side work as the label.
+- **The panel needs focus for Escape.** Its window is key when it opens, but
+  nothing in it has focus, so `onExitCommand` waits for a click or Tab. The
+  panel takes focus in `onAppear`, which runs on every open, as `onDisappear`
+  does on every close. (Checked in the `mop` Space, 2026-12-05.)
 - **libproc needs no permission for the user's own processes.** `proc_pidinfo`
   and `proc_pidfdinfo` give each one's listening TCP ports, working folder
   (`PROC_PIDVNODEPATHINFO`), start time and process group. Other users'

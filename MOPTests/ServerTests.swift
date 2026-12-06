@@ -86,19 +86,30 @@ final class ServerTests {
             listener(pid: 3, port: 6379, name: "redis-server", path: "/opt/homebrew/bin/redis-server", cwd: "/"),
             listener(pid: 4, port: 3000, cwd: shop),
             listener(pid: 5, port: 8080, cwd: blog))
-        #expect(all.map(\.name) == ["Blog", "shop", "shop", "macOS", "redis-server"])
+        #expect(all.map(\.name) == ["Blog", "shop", "shop", "ControlCenter", "redis-server"])
         #expect(all.map(\.port) == [8080, 3000, 4000, 5000, 6379])
     }
 
-    @Test func anOtherPortIsNamedByItsApp() {
+    @Test func anOtherPortIsNamedByItsAppAndSaysIfItsMacOS() {
         let discord = "/Applications/Discord.app/Contents/Frameworks/Discord Helper (Renderer).app/Contents/MacOS/Discord Helper (Renderer)"
-        let names = servers(
+        let others = servers(
             listener(pid: 1, port: 6463, path: discord, cwd: "/"),
-            listener(pid: 2, port: 7000, path: "/usr/libexec/rapportd", cwd: "/"),
+            listener(pid: 2, port: 7000, name: "rapportd", path: "/usr/libexec/rapportd", cwd: "/"),
             listener(pid: 3, port: 5432, name: "postgres", path: "/opt/homebrew/opt/postgresql@17/bin/postgres", cwd: "/"),
-            listener(pid: 4, port: 3001, name: "node", path: "/usr/local/bin/node", cwd: "/"))
-            .map(\.name)
-        #expect(names == ["Discord", "macOS", "node", "postgres"])
+            listener(pid: 4, port: 3001, name: "node", path: "/usr/local/bin/node", cwd: "/"),
+            listener(pid: 5, port: 5000, path: "/System/Library/CoreServices/ControlCenter.app/Contents/MacOS/ControlCenter", cwd: "/"))
+        #expect(others.map(\.name) == ["ControlCenter", "Discord", "node", "postgres", "rapportd"])
+        #expect(others.map(\.isMacOS) == [true, false, false, false, true])
+    }
+
+    @Test func howLongItsBeenRunning() {
+        let server = Server(ports: [3000], pids: [1], project: nil, process: "node", isMacOS: false,
+                            start: Date(timeIntervalSince1970: 0))
+        let at = { Date(timeIntervalSince1970: $0) }
+        #expect(server.age(at: at(59)) == "just now")
+        #expect(server.age(at: at(60)) == "1 minute")
+        #expect(server.age(at: at(7199)) == "1 hour")
+        #expect(server.age(at: at(3 * 86400 + 5000)) == "3 days")
     }
 }
 
