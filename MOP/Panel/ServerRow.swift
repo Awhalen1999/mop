@@ -21,8 +21,10 @@ struct ServerRow: View {
 
     var body: some View {
         HStack(spacing: Theme.rowSpacing) {
-            status
-                .frame(width: Theme.statusWidth)
+            if server.isDev {
+                status
+                    .frame(width: Theme.statusWidth)
+            }
             VStack(alignment: .leading, spacing: Theme.textSpacing) {
                 Text(server.name)
                     .fontWeight(server.isDev ? .semibold : .regular)
@@ -37,7 +39,8 @@ struct ServerRow: View {
             trailing
                 .fixedSize()
         }
-        .padding(.leading, Theme.rowLeading)
+        // An other port has no status, so its name lines up with the "Other ports" label.
+        .padding(.leading, server.isDev ? Theme.rowLeading : Theme.headerInset)
         .frame(height: server.isDev ? Theme.rowHeight : Theme.otherRowHeight)
         .background {
             if isHovered { RoundedRectangle(cornerRadius: Theme.rowRadius).fill(.quaternary) }
@@ -54,12 +57,12 @@ struct ServerRow: View {
         .accessibilityAction(named: "Copy URL") { ports.copy(server) }
     }
 
+    /// A dev server's: other ports never stop, so they have none.
     @ViewBuilder private var status: some View {
         switch stop {
         case .stopping: ProgressView().controlSize(.mini)
         case .didntStop: Circle().fill(.orange).frame(width: Theme.dot, height: Theme.dot)
-        case nil where server.isDev: Circle().fill(.green).frame(width: Theme.dot, height: Theme.dot)
-        case nil: Color.clear
+        case nil: Circle().fill(.green).frame(width: Theme.dot, height: Theme.dot)
         }
     }
 
