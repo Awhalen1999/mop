@@ -30,8 +30,9 @@ and owns the code end to end, up to the commit.
   nothing, Stop that silently fails)?
 - **Respond at once.** Input changes state immediately: Stop shows "Stopping…"
   the moment it's clicked.
-- **Prove it before showing it.** With real servers (`npm run dev`,
-  `python3 -m http.server`), at real speed, including fast repeats.
+- **Prove it before showing it.** In the `mop` Space (a cua macOS 26 VM), with
+  real servers (`npm run dev`, `python3 -m http.server`), at real speed,
+  including fast repeats.
 
 ## Product rules
 
@@ -104,6 +105,8 @@ MOPTests/
 
 ## Design system
 
+- The panel has the system's own background, the glass of a `MenuBarExtra`
+  window, like Control Center's. MOP never draws one.
 - System fonts and semantic colors only: SF Pro for text, SF Mono for ports.
   The user's accent color, never a brand one.
 - The brand colors (Sky, Handle, Cotton, Graphite) belong to the app icon and
@@ -139,6 +142,8 @@ sure". Say "Nothing running", not "Oops! Something went wrong."
   clock. One test proves the scan against a real listener it starts and stops
   itself; no test touches any other process.
 - No UI or snapshot tests.
+- By hand, in the `mop` Space: upload the Debug build to `/Applications/MOP.app`
+  and `chmod +x` its `Contents/MacOS` files (the upload drops the execute bit).
 - Run: `xcodebuild test -project MOP.xcodeproj -scheme MOP -destination 'platform=macOS'`
 
 ## Project
@@ -196,6 +201,15 @@ Verified on this machine while building Pluck, the app this repo replaces.
   which crashes generating the thunk for a main-actor method passed straight as
   a `Binding` setter (`set: model.method`). Write the closure
   (`set: { model.method($0) }`).
+- **A SwiftUI `Menu` in the panel goes stale.** It kept the login checkmark
+  from before a change, and left out ⌘Q, until something redrew it. The •••
+  menu is an `NSMenu` built on each click. (Checked in the `mop` Space,
+  2026-12-05.)
+- **The panel floats above About.** A `MenuBarExtra` window stays open over the
+  About panel; dismiss it first (`dismiss` from the environment).
+- **Testing in the VM.** cua's instant click highlights a menu item but doesn't
+  choose it: press Return. Don't script System Events there; it asks for
+  Automation.
 - **Not yet verified:** that libproc gives the user's own processes' listening
   ports, working folder and start time with no permission; how to find a
   command's processes for Stop (its process group or its parents) without
