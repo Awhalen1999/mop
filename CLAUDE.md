@@ -68,7 +68,7 @@ and owns the code end to end, up to the commit.
   move, so a row sliding up under a resting pointer never puts Stop under it.
 - Stop ends the whole command, as Ctrl-C would in its terminal, so a watcher
   like nodemon can't bring it back. It never touches the terminal or agent that
-  ran the command. There's no confirmation: the row says "Stopping…" at once and
+  ran the command, or a server running beside it. There's no confirmation: the row says "Stopping…" at once and
   goes when its ports close. Still listening after 3 seconds, it says "Didn’t
   stop" and offers Force Stop (`SIGKILL`).
 - Other ports open and copy, but never stop: what holds them (Postgres, Docker,
@@ -144,6 +144,9 @@ sure". Say "Nothing running", not "Oops! Something went wrong."
 - No UI or snapshot tests.
 - By hand, in the `mop` Space: upload the Debug build to `/Applications/MOP.app`
   and `chmod +x` its `Contents/MacOS` files (the upload drops the execute bit).
+- Against real servers without the UI, build `Ports/` with a scratch `main.swift`:
+  `swiftc -default-isolation MainActor MOP/Ports/*.swift main.swift`. Signal only
+  processes you started.
 - Run: `xcodebuild test -project MOP.xcodeproj -scheme MOP -destination 'platform=macOS'`
 
 ## Project
@@ -230,6 +233,21 @@ repo replaces.
 - **Rows in a `MenuBarExtra` window get hover, clicks and right-click menus.**
   `onHover`, `onTapGesture` and `.contextMenu` all work, and choosing from the
   context menu leaves the panel open. (Checked in the `mop` Space.)
-- **Not yet verified:** which processes Stop should signal so it ends nodemon or
-  `uvicorn --reload` with their children, and never the shell or agent that ran
-  the command.
+- **What Stop signals.** From each of the server's processes, up through parents
+  in the same process group that run nothing else, and everything below. It
+  takes `npm exec` and nodemon, uv and uvicorn's reloader, and the wrapper shell
+  Claude Code gives each command; never Claude Code, an interactive shell, or a
+  sibling. A Terminal job and a background job (`&`) end exactly as Ctrl-C
+  ends them, and the shell lives on.
+- **Stop is Ctrl-C, then `SIGTERM`.** `SIGTERM` to every process at once hung
+  `uvicorn --reload` under uv: uv forwards it, the reloader took a second signal
+  inside its handler for the first and deadlocked, and only `SIGKILL` ended it.
+  `SIGINT` to every process is what a terminal sends, and supervisors expect it.
+  Two things survive it: a command a non-interactive shell ran with `&` (it
+  ignores `SIGINT`), and a shell loop around `python3 -m http.server` (Python
+  exits 0 on Ctrl-C, so the loop starts it again). Both end on the `SIGTERM` a
+  second later. (Checked on this Mac and in the `mop` Space, 2026-12-05.)
+- **A process's first argument names it as typed.** `KERN_PROCARGS2` reads it
+  for the user's own processes: "claude" where the executable is named for its
+  version. Xcode's `python3` still says "Python", hence lowercase names for dev
+  servers. Next.js retitles itself "next-server (v…)".
